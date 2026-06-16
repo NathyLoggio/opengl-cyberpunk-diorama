@@ -10,7 +10,14 @@ A cena principal é baseada em um diorama isométrico cyberpunk obtido a partir 
 
 ## Demonstração
 
-Em desenvolvimento.
+Ainda está em desenvolvimento.
+
+O que foi realizado até agora?
+
+* Remover funções obsoletas de carregamento manual de OBJ e MTL (loadSimpleOBJ, loadTexture, getTexturePathFromMTL). em Camera.cpp 
+* Adicionar classe Model.h para importar cenas via Assimp, processar nós recursivamente e extrair texturas difusas.
+* Adicionar classe Mesh.h para organizar Vértices, Índices e Materiais orientados a objetos.
+* Refatorar o main loop para utilizar a nova arquitetura orientada a objetos (diorama.Draw()).
 
 ---
 
@@ -18,11 +25,11 @@ Em desenvolvimento.
 
 ### Renderização
 
-* [ ] Leitura de múltiplos modelos 3D
-* [ ] Importação de modelos via Assimp
-* [ ] Renderização com OpenGL Moderna
-* [ ] Sistema de materiais
-* [ ] Suporte a texturas
+* [X] Leitura de múltiplos modelos 3D
+* [X] Importação de modelos via Assimp
+* [X] Renderização com OpenGL Moderna
+* [X] Sistema de materiais
+* [X] Suporte a texturas
 
 ### Iluminação
 
@@ -35,10 +42,10 @@ Em desenvolvimento.
 
 ### Navegação
 
-* [ ] Câmera em primeira pessoa
-* [ ] Controle por teclado
-* [ ] Controle por mouse
-* [ ] Zoom por scroll
+* [X] Câmera em primeira pessoa
+* [X] Controle por teclado
+* [X] Controle por mouse
+* [X] Zoom por scroll
 
 ### Manipulação de Objetos
 
@@ -171,6 +178,8 @@ Todos os direitos pertencem aos respectivos autores dos modelos e texturas utili
 
 **Nathaly Loggiovini**
 
-Ciência da Computação – Unisinos
-Disciplina: Computação Gráfica
-Professor: Guilherme Chagas Kurtz
+## Ciência da Computação – Unisinos
+
+## Disciplina: Computação Gráfica
+
+## Professor: Guilherme Chagas Kurtz
