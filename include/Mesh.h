@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+#include <cstddef>
+
 // Estruturas de Dados
 struct Vertex {
     glm::vec3 Position;

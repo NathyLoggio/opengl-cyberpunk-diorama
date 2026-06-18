@@ -138,6 +138,8 @@ uniform vec3 viewPos;
 
 void main()
 {
+    // Apenas para teste, comente a textura e retorne uma cor sólida
+    color = vec4(1.0, 0.0, 1.0, 1.0);
     vec3 texColor = vec3(texture(texture_diffuse1, texCoord));
 
     // Ambiente
@@ -211,10 +213,12 @@ int main()
     glViewport(0, 0, WIDTH, HEIGHT);
     glEnable(GL_DEPTH_TEST);
 
+    glDisable(GL_CULL_FACE); // Desativa o descarte de faces para testar o modelo completo, mesmo que haja erros de modelagem (Requisito 2.a)
+
     GLuint shaderID = setupShader();
 
     // Carregamento do cenário via Assimp
-    Model diorama("../assets/models/diorama.obj"); 
+    Model diorama("../assets/Modelos3D/diorama.obj"); 
 
     glUseProgram(shaderID);
 
@@ -222,8 +226,9 @@ int main()
     glm::vec3 lightPos(0.0f, 10.0f, 0.0f);
     glm::vec3 lightColor(1.0f, 1.0f, 1.0f);
 
-    while (!glfwWindowShouldClose(window))
-    {
+    glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+
+    while (!glfwWindowShouldClose(window)) {
         float currentFrame = static_cast<float>(glfwGetTime());
         deltaTime = currentFrame - lastFrame;
         lastFrame = currentFrame;
@@ -231,26 +236,25 @@ int main()
         processInput(window);
         glfwPollEvents();
 
-        glClearColor(0.05f, 0.05f, 0.05f, 1.0f); // Fundo escuro (cyberpunk)
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);  
+        glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-        // 1. Matrizes de Transformação
-        mat4 projection = perspective(glm::radians(camera.Zoom), (float)WIDTH / (float)HEIGHT, 0.1f, 100.0f);
-        glUniformMatrix4fv(glGetUniformLocation(shaderID, "projection"), 1, GL_FALSE, value_ptr(projection));
+        glUseProgram(shaderID);
 
-        mat4 view = camera.GetViewMatrix();
-        glUniformMatrix4fv(glGetUniformLocation(shaderID, "view"), 1, GL_FALSE, value_ptr(view));
+        // 1. Projeção: Aumentamos o far plane para 5000 para não cortar o modelo
+        glm::mat4 projection = glm::perspective(glm::radians(camera.Zoom), (float)WIDTH/(float)HEIGHT, 0.1f, 5000.0f);
+        glUniformMatrix4fv(glGetUniformLocation(shaderID, "projection"), 1, GL_FALSE, glm::value_ptr(projection));
 
-        mat4 model = mat4(1.0f);
-        model = translate(model, vec3(0.0f, 0.0f, 0.0f)); 
-        glUniformMatrix4fv(glGetUniformLocation(shaderID, "model"), 1, GL_FALSE, value_ptr(model));
+        // 2. View: Obtém a matriz da câmera
+        glm::mat4 view = camera.GetViewMatrix();
+        glUniformMatrix4fv(glGetUniformLocation(shaderID, "view"), 1, GL_FALSE, glm::value_ptr(view));
 
-        // 2. Uniforms de Iluminação
-        glUniform3fv(glGetUniformLocation(shaderID, "lightPos"), 1, glm::value_ptr(lightPos));
-        glUniform3fv(glGetUniformLocation(shaderID, "lightColor"), 1, glm::value_ptr(lightColor));
-        glUniform3fv(glGetUniformLocation(shaderID, "viewPos"), 1, glm::value_ptr(camera.Position));
+        // 3. Modelo: Escala manual. Se não aparecer, tente mudar para 0.001f ou 0.05f
+        glm::mat4 model = glm::mat4(1.0f);
+        model = glm::scale(model, glm::vec3(0.01f, 0.01f, 0.01f)); 
+        glUniformMatrix4fv(glGetUniformLocation(shaderID, "model"), 1, GL_FALSE, glm::value_ptr(model));
 
-        // 3. Renderização
+        // 4. Desenhar
         diorama.Draw(shaderID);
 
         glfwSwapBuffers(window);

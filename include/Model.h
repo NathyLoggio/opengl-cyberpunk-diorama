@@ -6,20 +6,21 @@
 #include <assimp/Importer.hpp>
 #include <assimp/scene.h>
 #include <assimp/postprocess.h>
-#include "stb_image.h"
+#include <stb_image.h>
 
 #include "Mesh.h"
 
 #include <string>
 #include <vector>
 #include <iostream>
+#include <cstring>
 
 unsigned int TextureFromFile(const char *path, const std::string &directory);
 
 class Model {
 public:
     std::vector<Texture> textures_loaded; // Otimização: armazena texturas já carregadas
-    std::vector<Mesh>    meshes;
+    std::vector<Mesh>    meshes; 
     std::string          directory;
 
     Model(std::string const &path) {
@@ -36,6 +37,10 @@ private:
         Assimp::Importer importer;
         // Importa o modelo triangulando e invertendo os UVs (padrão OpenGL)
         const aiScene* scene = importer.ReadFile(path, aiProcess_Triangulate | aiProcess_FlipUVs);
+        if(scene) {
+            // Modelo carregado com sucesso - Teste :))
+            std::cout << "Modelo carregado com sucesso! Numero de meshes: " << scene->mNumMeshes << std::endl;
+        }
 
         if(!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode) {
             std::cout << "ERRO ASSIMP: " << importer.GetErrorString() << std::endl;
@@ -135,7 +140,7 @@ private:
             // Verifica se a textura já foi carregada
             bool skip = false;
             for(unsigned int j = 0; j < textures_loaded.size(); j++) {
-                if(std::strcmp(textures_loaded[j].path.data(), str.C_Str()) == 0) {
+                if(textures_loaded[j].path == str.C_Str()) {
                     textures.push_back(textures_loaded[j]);
                     skip = true; 
                     break;
@@ -154,25 +159,38 @@ private:
     }
 };
 
-// Função auxiliar inline para carregar a imagem via stb_image
+// Função auxiliar para carregar texturas, tratando caminhos corrompidos pelo Assimp
 inline unsigned int TextureFromFile(const char *path, const std::string &directory) {
     std::string filename = std::string(path);
-    filename = directory + '/' + filename;
+
+    // 1. Limpeza de caminhos: remove pastas absolutas (C:/...) e mantém apenas o nome do arquivo
+    size_t lastSlash = filename.find_last_of("/\\");
+    if (lastSlash != std::string::npos) {
+        filename = filename.substr(lastSlash + 1);
+    }
+    
+    // 2. Garante que não ficou nenhum resto de unidade de disco (como C:)
+    size_t driveColon = filename.find_last_of(":");
+    if (driveColon != std::string::npos) {
+        filename = filename.substr(driveColon + 1);
+    }
+
+    // 3. Monta o caminho correto relativo à pasta do diorama
+    std::string fullPath = directory + '/' + filename;
 
     unsigned int textureID;
     glGenTextures(1, &textureID);
-    // Carrega a imagem usando stb_image
+    
     int width, height, nrComponents;
-    unsigned char *data = stbi_load(filename.c_str(), &width, &height, &nrComponents, 0);
+    unsigned char *data = stbi_load(fullPath.c_str(), &width, &height, &nrComponents, 0);
+    
     if (data) {
-        GLenum format = GL_RED;
-        if (nrComponents == 3) format = GL_RGB;
-        else if (nrComponents == 4) format = GL_RGBA;
+        GLenum format = (nrComponents == 4) ? GL_RGBA : GL_RGB;
 
         glBindTexture(GL_TEXTURE_2D, textureID);
         glTexImage2D(GL_TEXTURE_2D, 0, format, width, height, 0, format, GL_UNSIGNED_BYTE, data);
         glGenerateMipmap(GL_TEXTURE_2D);
-        // Configurações de textura
+
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
@@ -180,7 +198,7 @@ inline unsigned int TextureFromFile(const char *path, const std::string &directo
 
         stbi_image_free(data);
     } else {
-        std::cout << "Falha ao carregar textura no caminho: " << filename << std::endl;
+        std::cout << "Falha crítica ao carregar textura: " << fullPath << std::endl;
         stbi_image_free(data);
     }
 
