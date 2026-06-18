@@ -3,8 +3,6 @@
 #include <assert.h>
 #include <vector>
 #include <algorithm>
-#include <fstream>
-#include <sstream>
 #include <cmath>
 
 using namespace std;
@@ -18,20 +16,18 @@ using namespace std;
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
-#define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
+
+// Inclusão da nova arquitetura orientada a objetos
+#include "Model.h"
 
 using namespace glm;
 
 enum Camera_Movement { FORWARD, BACKWARD, LEFT, RIGHT };
 
-// Encapsula todos os atributos e métodos relacionados à câmera em primeira pessoa.
-// Isola a matemática de vetores e matrizes do loop principal da aplicação.
 class Camera {
 public:
-    // Atributos de posicionamento e orientação
     glm::vec3 Position, Front, Up, Right, WorldUp;
-    // Ângulos de Euler e configurações de controle
     float Yaw, Pitch, MovementSpeed, MouseSensitivity, Zoom;
 
     Camera(glm::vec3 position = glm::vec3(0.0f, 0.0f, 3.0f), glm::vec3 up = glm::vec3(0.0f, 1.0f, 0.0f), float yaw = -90.0f, float pitch = 0.0f) 
@@ -40,15 +36,13 @@ public:
         WorldUp = up;
         Yaw = yaw;
         Pitch = pitch;
-        updateCameraVectors(); // Calcula os vetores iniciais com base nos ângulos padrão
+        updateCameraVectors();
     }
 
-    // Constrói e retorna a matriz de View utilizando glm::lookAt
     glm::mat4 GetViewMatrix() {
         return glm::lookAt(Position, Position + Front, Up);
     }
 
-    // Multiplicar pela velocidade (MovementSpeed) e deltaTime garante independência de framerate
     void ProcessKeyboard(Camera_Movement direction, float deltaTime) {
         float velocity = MovementSpeed * deltaTime;
         if (direction == FORWARD) Position += Front * velocity;
@@ -67,7 +61,6 @@ public:
         updateCameraVectors();
     }
 
-    // Altera o nível de zoom (Field of View) através do Scroll do mouse
     void ProcessMouseScroll(float yoffset) {
         Zoom -= yoffset;
         if (Zoom < 1.0f) Zoom = 1.0f;
@@ -88,66 +81,98 @@ private:
 
 const GLuint WIDTH = 800, HEIGHT = 600;
 
-// Instância da Câmera
-Camera camera(glm::vec3(0.0f, 0.0f, 3.0f));
+Camera camera(glm::vec3(0.0f, 1.0f, 5.0f)); // Câmera levemente recuada para ver o diorama
 float lastX = WIDTH / 2.0f;
 float lastY = HEIGHT / 2.0f;
 bool firstMouse = true;
 
-// Controle de tempo
 float deltaTime = 0.0f;
 float lastFrame = 0.0f;
 
-// Shader sources... (Com integração da matriz View e Projection)
+// --- SHADERS: Implementação do Modelo de Phong ---
 const GLchar *vertexShaderSource = R"(
-#version 400
+#version 330 core
 layout (location = 0) in vec3 position;
-layout (location = 1) in vec2 texc;
+layout (location = 1) in vec3 normal;
+layout (location = 2) in vec2 texc;
 
 uniform mat4 projection;
-uniform mat4 view; // <-- Adicionado para a câmera funcionar
+uniform mat4 view;
 uniform mat4 model;
 
 out vec2 texCoord;
+out vec3 Normal;
+out vec3 FragPos;
+
 void main()
 {
-    // A ordem de multiplicação importa: projection * view * model
     gl_Position = projection * view * model * vec4(position, 1.0);
+    FragPos = vec3(model * vec4(position, 1.0)); 
+    Normal = mat3(transpose(inverse(model))) * normal;  
     texCoord = texc;
 })";
 
 const GLchar *fragmentShaderSource = R"(
-#version 400
+#version 330 core
 in vec2 texCoord;
-uniform sampler2D texBuff;
+in vec3 Normal;
+in vec3 FragPos;
+
 out vec4 color;
+
+// Recebe os coeficientes lidos do .mtl via Model.h
+struct Material {
+    vec3 ambient;
+    vec3 diffuse;
+    vec3 specular;
+    float shininess;
+}; 
+
+uniform Material material;
+uniform sampler2D texture_diffuse1; // Textura enviada pelo Mesh.h
+
+// Parâmetros da Luz
+uniform vec3 lightPos;
+uniform vec3 lightColor;
+uniform vec3 viewPos;
+
 void main()
 {
-    color = texture(texBuff,texCoord);
+    vec3 texColor = vec3(texture(texture_diffuse1, texCoord));
+
+    // Ambiente
+    vec3 ambient = material.ambient * texColor * lightColor;
+
+    // Difusa
+    vec3 norm = normalize(Normal);
+    vec3 lightDir = normalize(lightPos - FragPos);
+    float diff = max(dot(norm, lightDir), 0.0);
+    vec3 diffuse = (diff * material.diffuse) * texColor * lightColor;
+
+    // Especular
+    vec3 viewDir = normalize(viewPos - FragPos);
+    vec3 reflectDir = reflect(-lightDir, norm);  
+    float spec = pow(max(dot(viewDir, reflectDir), 0.0), material.shininess > 0.0 ? material.shininess : 32.0);
+    vec3 specular = (spec * material.specular) * lightColor;  
+        
+    vec3 result = ambient + diffuse + specular;
+    color = vec4(result, 1.0);
 })";
 
-//Setup funções callback
 int setupShader();
-GLuint loadTexture(string filePath, int &width, int &height);
-string getTexturePathFromMTL(string mtlFilePath);
-int loadSimpleOBJ(string filePath, int &nVertices, string &textureName);
 
-// Ccalcula o deslocamento do mouse para atualizar a direção da câmera
 void mouse_callback(GLFWwindow* window, double xposIn, double yposIn) {
     float xpos = static_cast<float>(xposIn);
     float ypos = static_cast<float>(yposIn);
-
     if (firstMouse) {
         lastX = xpos;
         lastY = ypos;
         firstMouse = false;
     }
-
     float xoffset = xpos - lastX;
-    float yoffset = lastY - ypos; //innvertido: as coordenadas Y vão do topo (0) para baixo
+    float yoffset = lastY - ypos; 
     lastX = xpos;
     lastY = ypos;
-
     camera.ProcessMouseMovement(xoffset, yoffset);
 }
 
@@ -155,11 +180,9 @@ void scroll_callback(GLFWwindow* window, double xoffset, double yoffset) {
     camera.ProcessMouseScroll(static_cast<float>(yoffset));
 }
 
-// Processa as teclas pressionadas e repassa para a câmera junto com o deltaTime
 void processInput(GLFWwindow *window) {
     if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
         glfwSetWindowShouldClose(window, true);
-
     if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
         camera.ProcessKeyboard(FORWARD, deltaTime);
     if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
@@ -170,19 +193,14 @@ void processInput(GLFWwindow *window) {
         camera.ProcessKeyboard(RIGHT, deltaTime);
 }
 
-//função main 
 int main()
 {
     glfwInit();
-
-    GLFWwindow *window = glfwCreateWindow(WIDTH, HEIGHT, "Câmera FPS e Texturas!", nullptr, nullptr);
+    GLFWwindow *window = glfwCreateWindow(WIDTH, HEIGHT, "Diorama Cyberpunk - Phong", nullptr, nullptr);
     glfwMakeContextCurrent(window);
 
-    // Configurando os callbacks de input para a Câmera
     glfwSetCursorPosCallback(window, mouse_callback);
     glfwSetScrollCallback(window, scroll_callback);
-
-    // Oculta o cursor do mouse e captura para a janela
     glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress)) {
@@ -195,68 +213,53 @@ int main()
 
     GLuint shaderID = setupShader();
 
-    int nVertices;
-    std::string textureFileName;
-    GLuint VAO = loadSimpleOBJ("../assets/Modelos3D/Suzanne.obj", nVertices, textureFileName);
-
-    int imgWidth, imgHeight;
-    GLuint texID;
-    if (!textureFileName.empty()) {
-        std::string texturePath = "../assets/Modelos3D/" + textureFileName;
-        texID = loadTexture(texturePath, imgWidth, imgHeight);
-    }
+    // Carregamento do cenário via Assimp
+    Model diorama("../assets/models/diorama.obj"); 
 
     glUseProgram(shaderID);
-    glUniform1i(glGetUniformLocation(shaderID, "texBuff"), 0);
 
-    // Game loop
+    // Variáveis da Luz Parametrizável (Requisito 2.b)
+    glm::vec3 lightPos(0.0f, 10.0f, 0.0f);
+    glm::vec3 lightColor(1.0f, 1.0f, 1.0f);
+
     while (!glfwWindowShouldClose(window))
     {
-        // Calcula o deltaTime
         float currentFrame = static_cast<float>(glfwGetTime());
         deltaTime = currentFrame - lastFrame;
         lastFrame = currentFrame;
 
-        // Processa as teclas WASD e ESC
         processInput(window);
         glfwPollEvents();
 
-        // Limpa a tela (Fundo roxo lavanda)
-        glClearColor(0.80f, 0.70f, 0.90f, 1.0f);
+        glClearColor(0.05f, 0.05f, 0.05f, 1.0f); // Fundo escuro (cyberpunk)
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);  
 
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, texID);
-        glBindVertexArray(VAO);
-
-        // 1. Matriz de Projeção (Agora em Perspectiva)
+        // 1. Matrizes de Transformação
         mat4 projection = perspective(glm::radians(camera.Zoom), (float)WIDTH / (float)HEIGHT, 0.1f, 100.0f);
         glUniformMatrix4fv(glGetUniformLocation(shaderID, "projection"), 1, GL_FALSE, value_ptr(projection));
 
-        // 2. Matriz de View (Pegando da classe Camera)
         mat4 view = camera.GetViewMatrix();
         glUniformMatrix4fv(glGetUniformLocation(shaderID, "view"), 1, GL_FALSE, value_ptr(view));
 
-        // 3. Matriz de Modelo (Posicionamento do OBJ)
         mat4 model = mat4(1.0f);
-        // Colocamos o objeto na origem (0,0,0) com escala normal (1x)
-        // já que a câmera está olhando para a frente e o mundo agora é 3D. :)
         model = translate(model, vec3(0.0f, 0.0f, 0.0f)); 
-        model = scale(model, vec3(1.0f, 1.0f, 1.0f)); 
         glUniformMatrix4fv(glGetUniformLocation(shaderID, "model"), 1, GL_FALSE, value_ptr(model));
 
-        // Desenho :)
-        glDrawArrays(GL_TRIANGLES, 0, nVertices);
+        // 2. Uniforms de Iluminação
+        glUniform3fv(glGetUniformLocation(shaderID, "lightPos"), 1, glm::value_ptr(lightPos));
+        glUniform3fv(glGetUniformLocation(shaderID, "lightColor"), 1, glm::value_ptr(lightColor));
+        glUniform3fv(glGetUniformLocation(shaderID, "viewPos"), 1, glm::value_ptr(camera.Position));
 
-        glBindVertexArray(0);
+        // 3. Renderização
+        diorama.Draw(shaderID);
+
         glfwSwapBuffers(window);
     }
 
-    glDeleteVertexArrays(1, &VAO);
     glfwTerminate();
     return 0;
 }
-//função auxiliares 
+
 int setupShader() {
     GLuint vertexShader = glCreateShader(GL_VERTEX_SHADER);
     glShaderSource(vertexShader, 1, &vertexShaderSource, NULL);
