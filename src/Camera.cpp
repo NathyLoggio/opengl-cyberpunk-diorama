@@ -21,6 +21,24 @@ using namespace std;
 // Inclusão da nova arquitetura orientada a objetos
 #include "Model.h"
 
+#include <fstream>
+#include <sstream>
+
+#include <fstream>
+#include <sstream>
+
+// Estrutura para guardar cada objeto da cena e as suas transformações
+struct SceneObject {
+    Model* model;
+    glm::vec3 position;
+    glm::vec3 scale;
+};
+
+// Variáveis globais da cena
+glm::vec3 sceneLightPos;
+glm::vec3 sceneLightColor;
+std::vector<SceneObject> sceneObjects;
+
 using namespace glm;
 
 enum Camera_Movement { FORWARD, BACKWARD, LEFT, RIGHT };
@@ -88,6 +106,47 @@ bool firstMouse = true;
 
 float deltaTime = 0.0f;
 float lastFrame = 0.0f;
+
+void LoadScene(const std::string& filepath) {
+    std::ifstream file(filepath);
+    std::string line;
+
+    if (!file.is_open()) {
+        std::cout << "Falha ao abrir o arquivo de cena: " << filepath << std::endl;
+        return;
+    }
+
+    while (std::getline(file, line)) {
+        if (line.empty() || line[0] == '#') continue; // Ignora linhas vazias e comentários
+
+        std::istringstream iss(line);
+        std::string type;
+        iss >> type;
+
+        if (type == "CAMERA") {
+            float x, y, z;
+            iss >> x >> y >> z;
+            camera.Position = glm::vec3(x, y, z);
+        } 
+        else if (type == "LIGHT") {
+            float px, py, pz, r, g, b;
+            iss >> px >> py >> pz >> r >> g >> b;
+            sceneLightPos = glm::vec3(px, py, pz);
+            sceneLightColor = glm::vec3(r, g, b);
+        } 
+        else if (type == "MODEL") {
+            std::string path;
+            float px, py, pz, sx, sy, sz;
+            iss >> path >> px >> py >> pz >> sx >> sy >> sz;
+            
+            SceneObject obj;
+            obj.model = new Model(path);
+            obj.position = glm::vec3(px, py, pz);
+            obj.scale = glm::vec3(sx, sy, sz);
+            sceneObjects.push_back(obj);
+        }
+    }
+}
 
 // --- SHADERS: Implementação do Modelo de Phong ---
 const GLchar *vertexShaderSource = R"(
@@ -214,21 +273,13 @@ int main()
 
     glViewport(0, 0, WIDTH, HEIGHT);
     glEnable(GL_DEPTH_TEST);
-
-    glDisable(GL_CULL_FACE); // Desativa o descarte de faces para testar o modelo completo, mesmo que haja erros de modelagem (Requisito 2.a)
+    glDisable(GL_CULL_FACE); 
 
     GLuint shaderID = setupShader();
 
-    // Carregamento do cenário via Assimp
-    Model diorama("../assets/Modelos3D/diorama.obj"); 
+    LoadScene("cena.txt");
 
     glUseProgram(shaderID);
-
-    // Variáveis da Luz Parametrizável (Requisito 2.b)
-    glm::vec3 lightPos(0.0f, 10.0f, 0.0f);
-    glm::vec3 lightColor(1.0f, 1.0f, 1.0f);
-
-    // glPolygonMode(GL_FRONT_AND_BACK, GL_LINE); (TESTING)
 
     while (!glfwWindowShouldClose(window)) {
         float currentFrame = static_cast<float>(glfwGetTime());
@@ -243,27 +294,27 @@ int main()
 
         glUseProgram(shaderID);
 
-        // 1. Projeção: Aumentamos o far plane para 5000 para não cortar o modelo
         glm::mat4 projection = glm::perspective(glm::radians(camera.Zoom), (float)WIDTH/(float)HEIGHT, 0.1f, 5000.0f);
         glUniformMatrix4fv(glGetUniformLocation(shaderID, "projection"), 1, GL_FALSE, glm::value_ptr(projection));
 
-        // 2. View: Obtém a matriz da câmera
         glm::mat4 view = camera.GetViewMatrix();
         glUniformMatrix4fv(glGetUniformLocation(shaderID, "view"), 1, GL_FALSE, glm::value_ptr(view));
 
-        // 3. Modelo: Escala manual. 
-        glm::mat4 model = glm::mat4(1.0f);
-        model = glm::scale(model, glm::vec3(1.0f, 1.0f, 1.0f)); // TUDO 1.0f!
-        glUniformMatrix4fv(glGetUniformLocation(shaderID, "model"), 1, GL_FALSE, glm::value_ptr(model));
-
-        // Defina uma luz alta (Y=10) e um pouco deslocada para iluminar o diorama de cima
-        glUniform3f(glGetUniformLocation(shaderID, "lightPos"), 5.0f, 10.0f, 5.0f); 
-
-        glUniform3fv(glGetUniformLocation(shaderID, "lightColor"), 1, glm::value_ptr(glm::vec3(1.0f)));
+        // Enviar as propriedades de luz dinâmicas do arquivo de texto para a GPU
+        glUniform3fv(glGetUniformLocation(shaderID, "lightPos"), 1, glm::value_ptr(sceneLightPos)); 
+        glUniform3fv(glGetUniformLocation(shaderID, "lightColor"), 1, glm::value_ptr(sceneLightColor));
         glUniform3fv(glGetUniformLocation(shaderID, "viewPos"), 1, glm::value_ptr(camera.Position));
 
-        // 4. Desenhar
-        diorama.Draw(shaderID);
+        // 4. Desenhar os modelos do Scene Loader
+        for (const auto& obj : sceneObjects) {
+            glm::mat4 modelMatrix = glm::mat4(1.0f);
+            modelMatrix = glm::translate(modelMatrix, obj.position);
+            modelMatrix = glm::scale(modelMatrix, obj.scale);
+            
+            glUniformMatrix4fv(glGetUniformLocation(shaderID, "model"), 1, GL_FALSE, glm::value_ptr(modelMatrix));
+            
+            obj.model->Draw(shaderID);
+        }
 
         glfwSwapBuffers(window);
     }
