@@ -43,16 +43,45 @@ public:
         this->indices = indices;
         this->textures = textures;
         this->material = mat;
+
+        if (!vertices.empty()) {
+            std::cout << "Vertice GPS: X=" << vertices[0].Position.x 
+                      << " | Y=" << vertices[0].Position.y 
+                      << " | Z=" << vertices[0].Position.z << std::endl;
+        }
+
         setupMesh();
     }
 
-    // Função de Renderização (O shader será configurado aqui depois)
     void Draw(unsigned int shaderID) {
-        // Por enquanto, apenas desenhamos a malha. 
-        // A lógica de enviar os materiais para o shader virá no Passo 2.
+        // 1. Vincula as texturas adequadas
+        unsigned int diffuseNr = 1;
+        for(unsigned int i = 0; i < textures.size(); i++) {
+            glActiveTexture(GL_TEXTURE0 + i); 
+            
+            std::string number;
+            std::string name = textures[i].type;
+            if(name == "texture_diffuse")
+                number = std::to_string(diffuseNr++);
+            
+            // Envia para o uniform do shader (ex: "texture_diffuse1")
+            glUniform1i(glGetUniformLocation(shaderID, (name + number).c_str()), i);
+            glBindTexture(GL_TEXTURE_2D, textures[i].id);
+        }
+        
+        // 2. Envia os materiais para o cálculo de luz de Phong
+        glUniform3f(glGetUniformLocation(shaderID, "material.ambient"), material.ambient.x, material.ambient.y, material.ambient.z);
+        glUniform3f(glGetUniformLocation(shaderID, "material.diffuse"), material.diffuse.x, material.diffuse.y, material.diffuse.z);
+        glUniform3f(glGetUniformLocation(shaderID, "material.specular"), material.specular.x, material.specular.y, material.specular.z);
+        glUniform1f(glGetUniformLocation(shaderID, "material.shininess"), material.shininess > 0.0f ? material.shininess : 32.0f);
+
+        // 3. Desenha a malha
         glBindVertexArray(VAO);
         glDrawElements(GL_TRIANGLES, indices.size(), GL_UNSIGNED_INT, 0);
         glBindVertexArray(0);
+
+        // 4. Limpa a textura ativa
+        glActiveTexture(GL_TEXTURE0);
     }
 
 private:

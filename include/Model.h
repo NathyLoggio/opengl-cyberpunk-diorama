@@ -67,7 +67,12 @@ private:
         std::vector<Vertex> vertices;
         std::vector<unsigned int> indices;
         std::vector<Texture> textures;
+
         Material material;
+        material.ambient = glm::vec3(0.5f, 0.5f, 0.5f); // Garante que a luz ambiente reflita algo
+        material.diffuse = glm::vec3(0.8f, 0.8f, 0.8f); // Garante a cor base
+        material.specular = glm::vec3(1.0f, 1.0f, 1.0f); // Garante o brilho
+        material.shininess = 32.0f;
 
         // 1. Processar Vértices
         for(unsigned int i = 0; i < mesh->mNumVertices; i++) {

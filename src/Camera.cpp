@@ -81,7 +81,7 @@ private:
 
 const GLuint WIDTH = 800, HEIGHT = 600;
 
-Camera camera(glm::vec3(0.0f, 1.0f, 5.0f)); // Câmera levemente recuada para ver o diorama
+Camera camera(glm::vec3(0.0f, 2.0f, 5.0f)); // Editando de novo a Camera para uma posição mais alta e afastada (TESTING)
 float lastX = WIDTH / 2.0f;
 float lastY = HEIGHT / 2.0f;
 bool firstMouse = true;
@@ -138,26 +138,28 @@ uniform vec3 viewPos;
 
 void main()
 {
-    // Apenas para teste, comente a textura e retorne uma cor sólida
-    color = vec4(1.0, 0.0, 1.0, 1.0);
     vec3 texColor = vec3(texture(texture_diffuse1, texCoord));
+    
+    // Se a textura falhar ou for muito escura, garantimos que haja alguma cor básica
+    if (length(texColor) < 0.05) {
+        texColor = material.diffuse;
+    }
 
     // Ambiente
     vec3 ambient = material.ambient * texColor * lightColor;
 
     // Difusa
     vec3 norm = normalize(Normal);
+
+    // Trava de segurança: se a normal veio zerada, aponta para cima
+    if (length(norm) == 0.0) norm = vec3(0.0, 1.0, 0.0);
+
     vec3 lightDir = normalize(lightPos - FragPos);
     float diff = max(dot(norm, lightDir), 0.0);
     vec3 diffuse = (diff * material.diffuse) * texColor * lightColor;
 
-    // Especular
-    vec3 viewDir = normalize(viewPos - FragPos);
-    vec3 reflectDir = reflect(-lightDir, norm);  
-    float spec = pow(max(dot(viewDir, reflectDir), 0.0), material.shininess > 0.0 ? material.shininess : 32.0);
-    vec3 specular = (spec * material.specular) * lightColor;  
-        
-    vec3 result = ambient + diffuse + specular;
+    // Apenas ambiente e difusa para testar as texturas primeiro
+    vec3 result = ambient + diffuse;
     color = vec4(result, 1.0);
 })";
 
@@ -226,7 +228,7 @@ int main()
     glm::vec3 lightPos(0.0f, 10.0f, 0.0f);
     glm::vec3 lightColor(1.0f, 1.0f, 1.0f);
 
-    glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+    // glPolygonMode(GL_FRONT_AND_BACK, GL_LINE); (TESTING)
 
     while (!glfwWindowShouldClose(window)) {
         float currentFrame = static_cast<float>(glfwGetTime());
@@ -249,10 +251,16 @@ int main()
         glm::mat4 view = camera.GetViewMatrix();
         glUniformMatrix4fv(glGetUniformLocation(shaderID, "view"), 1, GL_FALSE, glm::value_ptr(view));
 
-        // 3. Modelo: Escala manual. Se não aparecer, tente mudar para 0.001f ou 0.05f
+        // 3. Modelo: Escala manual. 
         glm::mat4 model = glm::mat4(1.0f);
-        model = glm::scale(model, glm::vec3(0.01f, 0.01f, 0.01f)); 
+        model = glm::scale(model, glm::vec3(1.0f, 1.0f, 1.0f)); // TUDO 1.0f!
         glUniformMatrix4fv(glGetUniformLocation(shaderID, "model"), 1, GL_FALSE, glm::value_ptr(model));
+
+        // Defina uma luz alta (Y=10) e um pouco deslocada para iluminar o diorama de cima
+        glUniform3f(glGetUniformLocation(shaderID, "lightPos"), 5.0f, 10.0f, 5.0f); 
+
+        glUniform3fv(glGetUniformLocation(shaderID, "lightColor"), 1, glm::value_ptr(glm::vec3(1.0f)));
+        glUniform3fv(glGetUniformLocation(shaderID, "viewPos"), 1, glm::value_ptr(camera.Position));
 
         // 4. Desenhar
         diorama.Draw(shaderID);
