@@ -486,7 +486,7 @@ int setupShader();
 
 bool IntersectAABB(const glm::vec3& rayOrigin, const glm::vec3& rayDirection,
                    const glm::vec3& boundsMin, const glm::vec3& boundsMax, float& distance) {
-    // Testa se o raio da camera atravessa a AABB do objeto.
+    // Testa se o raio da camera atravessa a AABB do objeto. Axis Alignbed Bounding Box
     // Se atravessar, retorna a distancia para escolher o objeto mais proximo.
     float nearDistance = 0.0f;
     float farDistance = std::numeric_limits<float>::max();
@@ -494,7 +494,7 @@ bool IntersectAABB(const glm::vec3& rayOrigin, const glm::vec3& rayDirection,
     for (int axis = 0; axis < 3; ++axis) {
         if (std::abs(rayDirection[axis]) < 0.000001f) {
             if (rayOrigin[axis] < boundsMin[axis] || rayOrigin[axis] > boundsMax[axis]) return false;
-            continue;
+            continue; 
         }
 
         float first = (boundsMin[axis] - rayOrigin[axis]) / rayDirection[axis];

@@ -186,14 +186,14 @@ private:
 
 // Função auxiliar para carregar texturas, tratando caminhos corrompidos pelo Assimp
 inline unsigned int TextureFromFile(const char *path, const std::string &directory) {
-    std::string filename = std::string(path);
+    std::string filename(path);
 
     // 1. Limpeza de caminhos: remove pastas absolutas (C:/...) e mantém apenas o nome do arquivo
     size_t lastSlash = filename.find_last_of("/\\");
     if (lastSlash != std::string::npos) {
         filename = filename.substr(lastSlash + 1);
     }
-    
+
     // 2. Garante que não ficou nenhum resto de unidade de disco (como C:)
     size_t driveColon = filename.find_last_of(":");
     if (driveColon != std::string::npos) {
@@ -203,12 +203,12 @@ inline unsigned int TextureFromFile(const char *path, const std::string &directo
     // 3. Monta o caminho correto relativo à pasta do diorama
     std::string fullPath = directory + '/' + filename;
 
-    unsigned int textureID;
+    unsigned int textureID = 0;
     glGenTextures(1, &textureID);
-    
-    int width, height, nrComponents;
+
+    int width = 0, height = 0, nrComponents = 0;
     unsigned char *data = stbi_load(fullPath.c_str(), &width, &height, &nrComponents, 0);
-    
+
     if (data) {
         GLenum format = (nrComponents == 4) ? GL_RGBA : GL_RGB;
 
@@ -224,7 +224,7 @@ inline unsigned int TextureFromFile(const char *path, const std::string &directo
         stbi_image_free(data);
     } else {
         std::cout << "Falha crítica ao carregar textura: " << fullPath << std::endl;
-        stbi_image_free(data);
+        if (data) stbi_image_free(data);
     }
 
     return textureID;
