@@ -4,13 +4,11 @@ Projeto final da disciplina de Computação Gráfica desenvolvido em C++ utiliza
 
 O objetivo do projeto é implementar um leitor e visualizador de cenas 3D capaz de carregar modelos externos, aplicar materiais e texturas, renderizar iluminação baseada no modelo de Phong, permitir navegação livre na cena, seleção de objetos e animações por curvas paramétricas.
 
-A cena principal é baseada em um diorama isométrico cyberpunk obtido a partir de um modelo 3D licenciado do Sketchfab e adaptado para fins acadêmicos.
+A cena principal é baseada em um mapa simples isométrico obtido a partir de um modelo 3D licenciado do Sketchfab e adaptado para fins acadêmicos.
 
 ---
 
 ## Demonstração
-
-Ainda está em desenvolvimento.
 
 O que foi realizado até agora?
 
@@ -33,12 +31,13 @@ O que foi realizado até agora?
 
 ### Iluminação
 
-* [ ] Modelo de iluminação de Phong
-* [ ] Componentes ambiente (Ka)
-* [ ] Componentes difusas (Kd)
-* [ ] Componentes especulares (Ks)
-* [ ] Múltiplas fontes de luz
-* [ ] Intensidade configurável
+* [X] Modelo de iluminação de Phong
+* [X] Componentes ambiente (Ka)
+* [X] Componentes difusas (Kd)
+* [X] Componentes especulares (Ks)
+* [X] Sistema de três pontos: Key, Fill e Backlight
+* [X] Intensidade e atenuação configuráveis
+* [X] Mapeamento de tom para cores neon
 
 ### Navegação
 
@@ -49,23 +48,67 @@ O que foi realizado até agora?
 
 ### Manipulação de Objetos
 
-* [ ] Seleção de objetos
-* [ ] Translação
-* [ ] Rotação
-* [ ] Escala uniforme
+* [X] Seleção de objetos por Ray Casting e AABB
+* [X] Translação
+* [X] Rotação
+* [X] Escala uniforme
 
 ### Sistema de Cena
 
-* [ ] Carregamento por JSON
-* [ ] Instanciação de objetos
-* [ ] Configuração de luzes
-* [ ] Configuração de câmera
+* [X] Carregamento por arquivo de texto
+* [X] Identificação de entidades por tags
+* [X] Instanciação de objetos
+* [X] Configuração de luzes
+* [X] Configuração de câmera
+* [X] Objetos estáticos, interativos e dinâmicos
 
 ### Animação
 
-* [ ] Curvas paramétricas
-* [ ] Trajetórias cíclicas
-* [ ] Objetos animados
+* [X] Curvas paramétricas de Bézier cúbica
+* [X] Trajetórias cíclicas
+* [X] Flutuação vertical por senoide
+* [X] Animações atribuídas por tag
+
+### Controles
+
+* `WASD`: movimenta a câmera
+* Mouse: orienta a câmera
+* Clique esquerdo: seleciona o objeto no centro da visão
+* `TAB` ou `1` a `4`: seleciona um grupo de sub-malhas do diorama
+* `1`: lata grande; `2`: lixeira pequena; `3`: caixas; `4`: sacos de lixo
+* `0`: sai do modo de grupos e retorna à seleção de entidades
+* Setas: move o grupo ativo no plano X/Z
+* `R` e `F`: sobe ou desce o grupo no eixo Y
+* `Q` e `E`: rotaciona o grupo no eixo Y
+* `Z` e `X`: aumenta ou diminui a escala do grupo
+
+### Configuração da cena
+
+Cada modelo possui uma tag e um modo. Apenas entidades `INTERACTIVE` participam do Ray Casting.
+
+```text
+MODEL tag caminho posX posY posZ escX escY escZ modo
+```
+
+As luzes recebem cor, intensidade e os três coeficientes de atenuação.
+
+```text
+LIGHT tag posX posY posZ corR corG corB intensidade constante linear quadratica
+```
+
+A animação senoidal utiliza amplitude vertical e duração do ciclo.
+
+```text
+SINE tag amplitude duracao
+```
+
+A curva de Bézier utiliza quatro pontos relativos à posição inicial do modelo.
+
+```text
+BEZIER tag duracao P0.x P0.y P0.z P1.x P1.y P1.z P2.x P2.y P2.z P3.x P3.y P3.z
+```
+
+Os quatro pontos são relativos à posição do modelo. Para uma trajetória sem salto, `P0` e `P3` devem ser iguais.
 
 ---
 
@@ -124,14 +167,11 @@ O projeto contempla os seguintes requisitos da disciplina:
 
 ## Assets Utilizados
 
-### Diorama Principal
+these are the credits to the artist that made the bicycle: “low poly bicycle” (https://skfb.ly/pEUwN) 
+by homeleon is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
 
-Cyberpunk Back Alley Isometric
-
-Origem:
-https://sketchfab.com/
-
-Todos os direitos pertencem aos respectivos autores dos modelos e texturas utilizados.
+As a Reference I decided to edit an isometric project as a 3D Model.
+Credits: by DarianDS is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
 
 ---
 
@@ -139,38 +179,38 @@ Todos os direitos pertencem aos respectivos autores dos modelos e texturas utili
 
 ### Fase 1
 
-* Estruturação do projeto
-* Configuração do ambiente
-* Organização dos assets
+* Estruturação do projeto ✅
+* Configuração do ambiente ✅
+* Organização dos assets ✅
 
 ### Fase 2
 
-* Importação do diorama
-* Renderização básica
+* Importação do diorama ✅
+* Renderização básica ✅
 
 ### Fase 3
 
-* Materiais e texturas
+* Materiais e texturas ✅ 
 
 ### Fase 4
 
-* Iluminação Phong
+* Iluminação Phong ✅ 
 
 ### Fase 5
 
-* Sistema de câmera
+* Sistema de câmera ✅ 
 
 ### Fase 6
 
-* Seleção e transformação de objetos
+* Seleção e transformação de objetos ✅
 
 ### Fase 7
 
-* Arquivo JSON da cena
+* Arquivo "cena.txt" da cena ✅
 
 ### Fase 8
 
-* Animações e refinamentos
+* Animações e refinamentos ✅
 
 ---
 

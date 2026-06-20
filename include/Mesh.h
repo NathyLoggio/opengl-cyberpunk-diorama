@@ -31,43 +31,54 @@ struct Material {
 
 class Mesh {
 public:
+    std::string                 name;
     std::vector<Vertex>       vertices;
     std::vector<unsigned int> indices;
     std::vector<Texture>      textures;
     Material                  material;
+    glm::vec3                 pivot;
+    glm::vec3                 position;
+    glm::vec3                 rotation;
+    glm::vec3                 scale;
+    bool                      selected;
     unsigned int VAO;
 
     // Construtor
-    Mesh(std::vector<Vertex> vertices, std::vector<unsigned int> indices, std::vector<Texture> textures, Material mat) {
+    Mesh(std::string name, std::vector<Vertex> vertices, std::vector<unsigned int> indices,
+         std::vector<Texture> textures, Material mat) {
+        this->name = name;
         this->vertices = vertices;
         this->indices = indices;
         this->textures = textures;
         this->material = mat;
+        this->position = glm::vec3(0.0f);
+        this->rotation = glm::vec3(0.0f);
+        this->scale = glm::vec3(1.0f);
+        this->selected = false;
 
-        if (!vertices.empty()) {
-            std::cout << "Vertice GPS: X=" << vertices[0].Position.x 
-                      << " | Y=" << vertices[0].Position.y 
-                      << " | Z=" << vertices[0].Position.z << std::endl;
-        }
-
+        calculatePivot();
         setupMesh();
     }
 
     void Draw(unsigned int shaderID) {
         // 1. Vincula as texturas adequadas
         unsigned int diffuseNr = 1;
+        bool hasDiffuseTexture = false;
         for(unsigned int i = 0; i < textures.size(); i++) {
             glActiveTexture(GL_TEXTURE0 + i); 
             
             std::string number;
             std::string name = textures[i].type;
-            if(name == "texture_diffuse")
+            if(name == "texture_diffuse") {
                 number = std::to_string(diffuseNr++);
+                hasDiffuseTexture = true;
+            }
             
             // Envia para o uniform do shader (ex: "texture_diffuse1")
             glUniform1i(glGetUniformLocation(shaderID, (name + number).c_str()), i);
             glBindTexture(GL_TEXTURE_2D, textures[i].id);
         }
+        glUniform1i(glGetUniformLocation(shaderID, "hasDiffuseTexture"), hasDiffuseTexture);
         
         // 2. Envia os materiais para o cálculo de luz de Phong
         glUniform3f(glGetUniformLocation(shaderID, "material.ambient"), material.ambient.x, material.ambient.y, material.ambient.z);
@@ -86,6 +97,17 @@ public:
 
 private:
     unsigned int VBO, EBO;
+
+    void calculatePivot() {
+        pivot = glm::vec3(0.0f);
+        if (vertices.empty()) return;
+
+        // Centro geométrico usado como pivô local da sub-malha
+        for (const auto& vertex : vertices)
+            pivot += vertex.Position;
+
+        pivot /= static_cast<float>(vertices.size());
+    }
 
     void setupMesh() {
         glGenVertexArrays(1, &VAO);

@@ -3,6 +3,8 @@
 
 #include <glad/glad.h>
 #include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/type_ptr.hpp>
 #include <assimp/Importer.hpp>
 #include <assimp/scene.h>
 #include <assimp/postprocess.h>
@@ -27,9 +29,26 @@ public:
         loadModel(path);
     }
 
-    void Draw(unsigned int shaderID) {
-        for(unsigned int i = 0; i < meshes.size(); i++)
+    void Draw(unsigned int shaderID, const glm::mat4& parentMatrix = glm::mat4(1.0f), bool parentSelected = false) {
+        for(unsigned int i = 0; i < meshes.size(); i++) {
+            Mesh& mesh = meshes[i];
+
+            // Transforma a sub-malha ao redor do seu próprio pivô
+            glm::mat4 localMatrix = glm::mat4(1.0f);
+            localMatrix = glm::translate(localMatrix, mesh.position);
+            localMatrix = glm::translate(localMatrix, mesh.pivot);
+            localMatrix = glm::rotate(localMatrix, glm::radians(mesh.rotation.x), glm::vec3(1.0f, 0.0f, 0.0f));
+            localMatrix = glm::rotate(localMatrix, glm::radians(mesh.rotation.y), glm::vec3(0.0f, 1.0f, 0.0f));
+            localMatrix = glm::rotate(localMatrix, glm::radians(mesh.rotation.z), glm::vec3(0.0f, 0.0f, 1.0f));
+            localMatrix = glm::scale(localMatrix, mesh.scale);
+            localMatrix = glm::translate(localMatrix, -mesh.pivot);
+
+            glm::mat4 finalMatrix = parentMatrix * localMatrix;
+            glUniformMatrix4fv(glGetUniformLocation(shaderID, "model"), 1, GL_FALSE, glm::value_ptr(finalMatrix));
+            glUniform1i(glGetUniformLocation(shaderID, "selected"), parentSelected || mesh.selected);
+
             meshes[i].Draw(shaderID);
+        }
     }
 
 private:
@@ -133,7 +152,8 @@ private:
             textures.insert(textures.end(), diffuseMaps.begin(), diffuseMaps.end());
         }
 
-        return Mesh(vertices, indices, textures, material);
+        std::string meshName = mesh->mName.length > 0 ? mesh->mName.C_Str() : "UnnamedMesh";
+        return Mesh(meshName, vertices, indices, textures, material);
     }
     // Função para carregar texturas de um material
     std::vector<Texture> loadMaterialTextures(aiMaterial *mat, aiTextureType type, std::string typeName) {
